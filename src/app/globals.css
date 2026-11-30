@@ -625,35 +625,10 @@ html.dark .rosu-site {
 .rosu-site main :is(a, .row, button) { pointer-events: auto; }
 .rosu-site.scene-only :is(main, .rosu-coast-veil) { visibility: hidden; }
 
-/* Camera tools — bottom-right pill. */
-.rosu-site .rosu-camera-tools {
-  position: fixed;
-  z-index: 55;
-  right: 16px;
-  bottom: max(16px, env(safe-area-inset-bottom));
-  display: flex;
-  gap: 1px;
-  padding: 2px;
-  border-radius: 24px;
-  background: #f0f2e9df;
-  box-shadow: 0 2px 12px #11262624;
-}
-.rosu-site .rosu-camera-tools button {
-  min-height: 40px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 24px;
-  background: transparent;
-  color: #253a38;
-  font: 12px system-ui, sans-serif;
-  cursor: pointer;
-}
-.rosu-site .rosu-camera-tools button:hover { background: #d4dfd5; }
-
-/* Theme + music controls share the top-right corner and the pixel style. */
+/* Camera, music and theme controls share the top-right row and pixel style. */
 .rosu-site .rosu-theme-toggle { display: flex; gap: 6px; }
 .rosu-site .rosu-theme-toggle .rosu-theme-toggle__btn { background: #f1f3e8b8; }
-.rosu-site .rosu-music-btn {
+.rosu-site .rosu-icon-btn {
   display: grid;
   place-items: center;
   width: 2.75rem;
@@ -665,13 +640,19 @@ html.dark .rosu-site {
   cursor: pointer;
   transition: transform 0.2s cubic-bezier(0.34, 0, 0.18, 1);
 }
-.rosu-site .rosu-music-btn:hover { color: var(--rosu-ink); transform: translateY(-1px); }
-.rosu-site .rosu-music-btn:active { transform: translateY(0); }
-.rosu-site .rosu-music-btn svg { width: 16px; height: 16px; image-rendering: pixelated; }
+.rosu-site .rosu-icon-btn:hover { color: var(--rosu-ink); transform: translateY(-1px); }
+.rosu-site .rosu-icon-btn:active { transform: translateY(0); }
+.rosu-site .rosu-icon-btn svg { width: 16px; height: 16px; image-rendering: pixelated; }
 .rosu-site .rosu-music-btn[aria-pressed="false"] .icon-on,
 .rosu-site .rosu-music-btn[aria-pressed="true"] .icon-off { display: none; }
-html.theme-animating .rosu-site .rosu-music-btn {
+/* Camera icons appear once the scene is ready to take them. */
+.rosu-site:not([data-coast="ready"]) .rosu-coast-tool { display: none; }
+html.theme-animating .rosu-site .rosu-icon-btn {
   transition: background-color 0.4s ease, color 0.4s ease, transform 0.2s cubic-bezier(0.34, 0, 0.18, 1);
+}
+@media (max-width: 380px) {
+  .rosu-site .rosu-theme-toggle { gap: 4px; }
+  .rosu-site .rosu-icon-btn, .rosu-site .rosu-theme-toggle .rosu-theme-toggle__btn { width: 2.5rem; height: 2.5rem; }
 }
 
 .rosu-site .rosu-footer .rosu-music-credit { display: block; margin-top: 8px; }

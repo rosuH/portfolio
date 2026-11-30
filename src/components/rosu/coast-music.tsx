@@ -6,18 +6,7 @@
  * autoplay, the first click, tap, drag or key press anywhere starts it.
  */
 import { useEffect, useRef } from "react";
-
-const SPEAKER = [[0, 3], [0, 4], [1, 3], [1, 4], [2, 2], [2, 3], [2, 4], [2, 5], [3, 1], [3, 2], [3, 3], [3, 4], [3, 5], [3, 6]];
-const WAVES = [[5, 3], [5, 4], [6, 1], [7, 2], [7, 3], [7, 4], [7, 5], [6, 6]];
-const CROSS = [[4, 2], [7, 2], [5, 3], [6, 3], [5, 4], [6, 4], [4, 5], [7, 5]];
-
-function PixelIcon({ cells, className }: { cells: number[][]; className: string }) {
-  return (
-    <svg className={className} width="16" height="16" viewBox="0 0 16 16" fill="currentColor" shapeRendering="crispEdges" aria-hidden>
-      {cells.map(([x, y]) => <rect key={`${x}-${y}`} x={x * 2} y={y * 2} width="2" height="2" />)}
-    </svg>
-  );
-}
+import { ICONS, PixelIcon } from "./pixel-icon";
 
 export default function CoastMusic() {
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -40,9 +29,9 @@ export default function CoastMusic() {
 
   return (
     <>
-      <button ref={buttonRef} id="music" type="button" className="rosu-music-btn" aria-label="Background music" aria-pressed="false" title="Play music">
-        <PixelIcon className="icon-on" cells={[...SPEAKER, ...WAVES]} />
-        <PixelIcon className="icon-off" cells={[...SPEAKER, ...CROSS]} />
+      <button ref={buttonRef} id="music" type="button" className="rosu-icon-btn rosu-music-btn" aria-label="Background music" aria-pressed="false" title="Play music">
+        <PixelIcon className="icon-on" cells={ICONS.soundOn} />
+        <PixelIcon className="icon-off" cells={ICONS.soundOff} />
       </button>
       <audio ref={audioRef} preload="auto" />
       <span ref={statusRef} className="sr-only" role="status" />

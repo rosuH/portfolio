@@ -2,46 +2,41 @@
 
 /**
  * Homepage backdrop: a draggable watercolour coast (three.js) with Jerry
- * sunbathing under the palms, an occasional sea breeze, plus the camera
- * tools. three.js loads only on the client, after first paint.
+ * sunbathing under the palms and an occasional sea breeze. three.js loads
+ * only on the client, after first paint. `CoastTools` renders the camera
+ * icons that sit in the top-right control row.
  */
 import { useEffect, useRef, useState } from "react";
+import { ICONS, PixelIcon } from "./pixel-icon";
 
 type CoastApi = { reset(): void; setSceneOnly(solo: boolean): void };
 
+// One coast per page; the tools in the top-right row talk to it here.
+let coast: CoastApi | null = null;
+
 export default function CoastScene() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const apiRef = useRef<CoastApi | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [sceneOnly, setSceneOnly] = useState(false);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    const site = canvas.closest(".rosu-site");
     let mounted: { api: CoastApi; dispose(): void } | null = null;
     let cancelled = false;
     import("./coast/scene.js").then(({ mountCoast }) => {
       if (cancelled) return;
       mounted = mountCoast(canvas, {
-        onReady: () => canvas.closest(".rosu-site")?.setAttribute("data-coast", "ready"),
-        onError: () => setFailed(true),
+        onReady: () => site?.setAttribute("data-coast", "ready"),
       });
-      apiRef.current = mounted.api;
-    }, () => setFailed(true));
+      coast = mounted.api;
+    });
     return () => {
       cancelled = true;
       mounted?.dispose();
-      apiRef.current = null;
+      coast = null;
+      site?.removeAttribute("data-coast");
     };
   }, []);
-
-  useEffect(() => {
-    const site = canvasRef.current?.closest(".rosu-site");
-    site?.classList.toggle("scene-only", sceneOnly);
-    document.body.style.overflow = sceneOnly ? "hidden" : "";
-    apiRef.current?.setSceneOnly(sceneOnly);
-    if (sceneOnly) window.scrollTo(0, 0);
-  }, [sceneOnly]);
 
   return (
     <>
@@ -52,21 +47,41 @@ export default function CoastScene() {
         aria-label="三维海岸。拖动或按方向键环绕，双击回到默认机位。"
       />
       <div className="rosu-coast-veil" aria-hidden />
-      {!failed && (
-        <div className="rosu-camera-tools" lang="zh-CN">
-          <button
-            type="button"
-            aria-pressed={sceneOnly}
-            title="隐藏或显示首页内容"
-            onClick={() => setSceneOnly((solo) => !solo)}
-          >
-            {sceneOnly ? "显示文字" : "隐藏文字"}
-          </button>
-          <button type="button" title="恢复默认机位" onClick={() => apiRef.current?.reset()}>
-            复位
-          </button>
-        </div>
-      )}
+    </>
+  );
+}
+
+export function CoastTools() {
+  const [sceneOnly, setSceneOnly] = useState(false);
+
+  useEffect(() => {
+    document.querySelector(".rosu-site")?.classList.toggle("scene-only", sceneOnly);
+    document.body.style.overflow = sceneOnly ? "hidden" : "";
+    coast?.setSceneOnly(sceneOnly);
+    if (sceneOnly) window.scrollTo(0, 0);
+  }, [sceneOnly]);
+
+  return (
+    <>
+      <button
+        type="button"
+        className="rosu-icon-btn rosu-coast-tool"
+        aria-label="Hide page text"
+        aria-pressed={sceneOnly}
+        title={sceneOnly ? "Show text" : "Hide text"}
+        onClick={() => setSceneOnly((solo) => !solo)}
+      >
+        <PixelIcon cells={sceneOnly ? ICONS.eyeClosed : ICONS.eyeOpen} />
+      </button>
+      <button
+        type="button"
+        className="rosu-icon-btn rosu-coast-tool"
+        aria-label="Reset camera"
+        title="Reset camera"
+        onClick={() => coast?.reset()}
+      >
+        <PixelIcon cells={ICONS.reset} />
+      </button>
     </>
   );
 }

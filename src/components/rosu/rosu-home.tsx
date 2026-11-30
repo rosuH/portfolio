@@ -16,7 +16,7 @@ import {
 import { ModeToggle } from "@/components/mode-toggle";
 import { mountRosuFx } from "./rosu-fx";
 import RosuDot from "./rosu-dot";
-import CoastScene from "./coast-scene";
+import CoastScene, { CoastTools } from "./coast-scene";
 import CoastMusic from "./coast-music";
 
 const plexMono = IBM_Plex_Mono({
@@ -132,6 +132,7 @@ export default function RosuHome() {
 
       {/* Theme control — top-right, always reachable (navbar dock is not on this page) */}
       <div className="rosu-theme-toggle">
+        <CoastTools />
         <CoastMusic />
         <ModeToggle className="rosu-theme-toggle__btn" />
       </div>
