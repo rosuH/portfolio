@@ -2,7 +2,7 @@
 /* eslint-disable */
 // ------------------------------------------------------------------
 // rosu home — canvas FX engine (framework-agnostic)
-// Dot-grid backdrop + custom cursor + per-row hover effects.
+// Dot-grid backdrop + optional custom cursor + per-row hover effects.
 // Ported verbatim from the original design. Mount once against the
 // page root element; returns a cleanup function.
 // ------------------------------------------------------------------
@@ -176,8 +176,8 @@ export function mountRosuFx(root: HTMLElement): () => void {
     });
   });
 
-  // Only hide the native cursor when the custom cursor is active.
-  if (!rm) document.body.style.cursor = 'none';
+  // Only hide the native cursor when a custom cursor element is present.
+  if (!rm && cur) document.body.style.cursor = 'none';
   const gap = 34;
   let raf = 0, _fxOn = false;
   // Dots: redraw only when needed; rAF sleeps when fully idle.

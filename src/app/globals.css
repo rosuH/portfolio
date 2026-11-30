@@ -566,7 +566,6 @@ html.dark .rosu-site {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rosu-site [data-cursor] { display: none; }
   .rosu-site .row-icon {
     transition: none;
     opacity: 0.85;
@@ -577,3 +576,103 @@ html.dark .rosu-site {
     opacity: 1 !important;
   }
 }
+
+/* =================================================================
+   Watercolour coast backdrop (coast-scene.tsx, coast-music.tsx)
+   ================================================================= */
+.rosu-site .rosu-coast,
+.rosu-site .rosu-coast-veil {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.rosu-site .rosu-coast { z-index: 0; display: block; background: #c8d9de; cursor: grab !important; outline: none; }
+.rosu-site .rosu-coast:active { cursor: grabbing !important; } /* OrbitControls sets an inline cursor */
+.rosu-site .rosu-coast-veil {
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(90deg, #fff4d766 0%, #fff4df7a 25%, #fff6dd46 45%, transparent 72%);
+}
+html.dark .rosu-site .rosu-coast { filter: brightness(.56) saturate(.76); }
+html.dark .rosu-site .rosu-coast-veil {
+  background: linear-gradient(90deg, #172326bc 0%, #172326c9 27%, #1723268a 48%, transparent 80%);
+}
+@media (max-width: 650px) {
+  .rosu-site .rosu-coast-veil { background: linear-gradient(90deg, #fff3dcab, #fff5de91 62%, #fff5de22); }
+  html.dark .rosu-site .rosu-coast-veil { background: linear-gradient(90deg, #172326cb, #172326ac 62%, #17232660); }
+}
+/* The coast replaces the dot grid; keep its canvas for rosu-fx but hide it. */
+.rosu-site [data-dots] { display: none; }
+
+/* Darker ink so the copy reads over the painted scene. */
+.rosu-site {
+  --rosu-ink-muted: #3c4647;
+  --rosu-ink-soft: #263137;
+  --rosu-ink-year: #374443;
+  --rosu-ink-desc: #33403d;
+  --rosu-ink-faint: #394341;
+}
+html.dark .rosu-site {
+  --rosu-ink-desc: #d7ded8;
+  --rosu-ink-year: #d7ded8;
+  --rosu-ink-muted: #dce2de;
+  --rosu-ink-soft: #f0f2eb;
+}
+
+/* Drag the scene through the copy; links, rows and controls stay live. */
+.rosu-site main { pointer-events: none; }
+.rosu-site main :is(a, .row, button) { pointer-events: auto; }
+.rosu-site.scene-only :is(main, .rosu-coast-veil) { visibility: hidden; }
+
+/* Camera tools — bottom-right pill. */
+.rosu-site .rosu-camera-tools {
+  position: fixed;
+  z-index: 55;
+  right: 16px;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  display: flex;
+  gap: 1px;
+  padding: 2px;
+  border-radius: 24px;
+  background: #f0f2e9df;
+  box-shadow: 0 2px 12px #11262624;
+}
+.rosu-site .rosu-camera-tools button {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 24px;
+  background: transparent;
+  color: #253a38;
+  font: 12px system-ui, sans-serif;
+  cursor: pointer;
+}
+.rosu-site .rosu-camera-tools button:hover { background: #d4dfd5; }
+
+/* Theme + music controls share the top-right corner and the pixel style. */
+.rosu-site .rosu-theme-toggle { display: flex; gap: 6px; }
+.rosu-site .rosu-theme-toggle .rosu-theme-toggle__btn { background: #f1f3e8b8; }
+.rosu-site .rosu-music-btn {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  border-radius: 999px;
+  background: #f1f3e8b8;
+  color: var(--rosu-control-fg);
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.34, 0, 0.18, 1);
+}
+.rosu-site .rosu-music-btn:hover { color: var(--rosu-ink); transform: translateY(-1px); }
+.rosu-site .rosu-music-btn:active { transform: translateY(0); }
+.rosu-site .rosu-music-btn svg { width: 16px; height: 16px; image-rendering: pixelated; }
+.rosu-site .rosu-music-btn[aria-pressed="false"] .icon-on,
+.rosu-site .rosu-music-btn[aria-pressed="true"] .icon-off { display: none; }
+html.theme-animating .rosu-site .rosu-music-btn {
+  transition: background-color 0.4s ease, color 0.4s ease, transform 0.2s cubic-bezier(0.34, 0, 0.18, 1);
+}
+
+.rosu-site .rosu-footer .rosu-music-credit { display: block; margin-top: 8px; }
+.rosu-site .rosu-music-credit a { border-bottom: 1px solid color-mix(in srgb, currentColor 28%, transparent); }

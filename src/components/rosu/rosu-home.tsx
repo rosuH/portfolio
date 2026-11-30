@@ -16,7 +16,8 @@ import {
 import { ModeToggle } from "@/components/mode-toggle";
 import { mountRosuFx } from "./rosu-fx";
 import RosuDot from "./rosu-dot";
-import DitherScene from "./dither-scene";
+import CoastScene from "./coast-scene";
+import CoastMusic from "./coast-music";
 
 const plexMono = IBM_Plex_Mono({
   subsets: ["latin"],
@@ -125,17 +126,13 @@ export default function RosuHome() {
       className={`rosu-site ${plexMono.variable}`}
     >
       <canvas data-dots style={{ position: "fixed", inset: 0, width: "100%", height: "100%", zIndex: 0, pointerEvents: "none" }} />
-      <DitherScene />
+      <CoastScene />
       {/* Row canvas FX — arms after 500ms hold (see mountRosuFx) */}
       <canvas data-fxc style={{ position: "fixed", inset: 0, width: "100%", height: "100%", zIndex: 2, pointerEvents: "none" }} />
 
-      <div data-cursor style={{ position: "fixed", left: 0, top: 0, zIndex: 60, pointerEvents: "none", mixBlendMode: "difference", willChange: "transform" }}>
-        <div style={{ position: "absolute", left: 0, top: 0, width: 24, height: 24, border: "1.5px solid #fff", borderRadius: "50%", transform: "translate(-50%,-50%)" }} />
-        <div style={{ position: "absolute", left: 0, top: 0, width: 4, height: 4, background: "#fff", borderRadius: "50%", transform: "translate(-50%,-50%)" }} />
-      </div>
-
       {/* Theme control — top-right, always reachable (navbar dock is not on this page) */}
       <div className="rosu-theme-toggle">
+        <CoastMusic />
         <ModeToggle className="rosu-theme-toggle__btn" />
       </div>
 
@@ -263,6 +260,13 @@ export default function RosuHome() {
 
         <footer className="rosu-footer">
           <span>&copy; 2026 &mdash; BUILT FROM SCRATCH</span>
+          <span className="rosu-music-credit">
+            MUSIC:{" "}
+            <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700069" target="_blank" rel="noreferrer">&ldquo;BOSSA ANTIGUA&rdquo; &mdash; KEVIN MACLEOD</a>
+            {" "}&middot;{" "}
+            <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>
+            {" "}&middot; FADES ADDED FOR LOOPING
+          </span>
         </footer>
       </main>
     </div>
