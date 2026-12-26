@@ -1,127 +1,119 @@
+// Two palms frame the composition; fifteen more recede along the beach. Leaf
+// geometry is in palm-frond.js, trunks and nuts in palm-trunk.js.
 import * as T from 'three';
+import { crown, frondMaterials, frondMesh, frondShade, writeCrown } from './palm-frond.js';
+import { palmKind, trunkMaterials, trunkMesh, trunkShade, writeTrunk } from './palm-trunk.js';
+import { focus, lens } from './wind.js';
+import { PALMS, landY, randomSource } from './world.js';
 
-export function randomSource(seed) {
-  return () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296);
-}
+// Metres from the lens to the crown at which a coarser level takes over. The
+// home view stands 16 m from the nearest crown. Phones do without the first.
+const LEVELS = [
+  { until: 11, frond: 'full', trunk: 'fine' },
+  { until: 25, frond: 'half', trunk: 'plain' },
+  { until: 40, frond: 'mid', trunk: 'plain' },
+  { until: Infinity, frond: 'light', trunk: 'far' },
+];
 
-// A folded blade has two faces down its length. Give each face its own vertex
-// colours so a leaflet still catches light when seen from below the crown.
-export function foliage(painted=false) {
-  const positions=[], colors=[], indices=[], brushUV=[];
-  function vertex(p,c,light) {
-    positions.push(p.x,p.y,p.z); colors.push(c.r*light,c.g*light,c.b*light);
+// Three calls `update(camera)` on an LOD while it collects what to draw, for
+// every view and before the shadow pass: the right moment to pick trees.
+class Grove extends T.LOD {
+  constructor(renderer, trees, fronds, trunks) {
+    super();
+    Object.assign(this, { renderer, trees, fronds, trunks });
+    this.name = 'palms';
+    this.view = new T.Matrix4(); this.last = new T.Matrix4().set(...Array(16).fill(0));
+    this.frustum = new T.Frustum(); this.ball = new T.Sphere(); this.near = new T.Vector3();
+    this.all = [...new Set([...fronds, ...trunks.flat()])];
+    this.add(...this.all);
   }
-  function blade(curve,side,width,color,steps=5,margin=null) {
-    const first=positions.length/3;
-    for(let i=0;i<=steps;i++) {
-      const u=i/steps, p=curve(u);
-      const w=width*(.037+Math.pow(Math.sin(Math.PI*Math.pow(u,.79)),.69));
-      vertex(p.clone().addScaledVector(side,-w*(margin?margin(i,-1):1)),color,.79-.16*u);
-      vertex(p.clone().addScaledVector(new T.Vector3(0,1,0),w*.48),color,1.18-.19*u);
-      vertex(p.clone().addScaledVector(side,w*(margin?margin(i,1):1)),color,.94-.15*u);
-      if(painted) brushUV.push(u,0,u,.5,u,1);
-      if(i) {
-        const n=first+i*3;
-        indices.push(n-3,n,n-2, n-2,n,n+1, n-2,n+1,n-1, n-1,n+1,n+2);
+  update(camera) {
+    const { renderer, trees, view, last, frustum, ball, near } = this, eye = lens.eye.value;
+    focus(renderer, camera);
+    view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    if (view.equals(last)) return;
+    last.copy(view);
+    frustum.setFromProjectionMatrix(view);
+    let changed = false;
+    for (const tree of trees) {
+      const { top, reach, stem, was, limits } = tree, away = eye.distanceTo(top);
+      const leafy = frustum.intersectsSphere(ball.set(top, reach * 1.15)), woody = leafy || frustum.intersectsSphere(tree.ball);
+      // A little slack, so a camera resting on a limit does not flip levels.
+      let level = 0;
+      while (away > limits[level] * (level < was.level ? .94 : 1)) level++;
+      // Fade the whole tree before its crown or trunk can fill the lens.
+      stem.closestPointToPoint(eye, true, near);
+      const veil = T.MathUtils.smoothstep(away / reach, .45, .92) * T.MathUtils.smoothstep(near.distanceTo(eye), .5, 1.5);
+      if (level !== was.level || leafy !== was.leafy || woody !== was.woody || veil !== was.veil) {
+        Object.assign(was, { level, leafy, woody, veil }); changed = true;
       }
     }
+    if (changed) this.fill();
   }
-  function mesh(material) {
-    const g=new T.BufferGeometry();
-    g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
-    g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-    if(painted) g.setAttribute('uv',new T.Float32BufferAttribute(brushUV,2));
-    g.setIndex(indices);g.computeVertexNormals();
-    const m=new T.Mesh(g,material ?? new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.81}));
-    m.castShadow=m.receiveShadow=true;
-    return m;
+  fill() {
+    const { trees, fronds, trunks, all } = this;
+    for (const mesh of all) { mesh.geometry.instanceCount = 0; mesh.fading = false; }
+    for (const tree of trees) {
+      const { level, leafy, woody, veil } = tree.was;
+      if (!veil) continue;
+      const leaf = fronds[level], wood = trunks[tree.kind][level];
+      if (leafy) leaf.geometry.instanceCount = writeCrown(leaf.geometry, leaf.geometry.instanceCount, tree, veil);
+      if (woody) writeTrunk(wood.geometry, wood.geometry.instanceCount++, tree, veil);
+      if (veil < 1) leaf.fading = wood.fading = true;
+    }
+    for (const mesh of all) {
+      mesh.visible = mesh.geometry.instanceCount > 0;
+      for (const slot of Object.values(mesh.geometry.attributes)) if (slot.isInstancedBufferAttribute) slot.needsUpdate = mesh.visible;
+    }
   }
-  return {blade,mesh};
 }
 
-export function coconutPalm(seed,height,leanX,leanZ,barkMap,distant=false,paint=null) {
-  const rand=randomSource(seed), tree=new T.Group(), crown=new T.Group();
-  const axis=u=>new T.Vector3(leanX*(.15*u+.85*u*u),height*u,leanZ*(.25*u+.75*u*u));
-  const trunkPos=[],trunkColor=[],trunkUV=[],idx=[];
-  const n=15, scars=55;
-  const angles=Array.from({length:n},(_,j)=>2*Math.PI*(j+.11*(rand()-.5))/n);
-  const ring=(u,r,hex) => {
-    const base=trunkPos.length/3,p=axis(u),col=new T.Color(hex);
-    for(let j=0;j<n;j++){
-      const a=angles[j],rr=r*(1+.034*Math.cos(3*a+.3)+.021*Math.sin(5*a+u*2));
-      trunkPos.push(p.x+rr*Math.cos(a),p.y+.012*Math.sin(a+u*5),p.z+rr*Math.sin(a));
-      trunkUV.push(j/n,u*height*.73);
-      const tone=.94+.09*rand();
-      trunkColor.push(col.r*tone,col.g*tone,col.b*tone);
-      if(base){const k=(j+1)%n;idx.push(base-n+j,base+j,base-n+k,base-n+k,base+j,base+k);}
-    }
-  };
-  for(let i=0;i<=scars;i++){
-    const u=i/scars,r=.15+.10*(1-u)+.15*Math.exp(-u*17);
-    ring(u,r*1.012,u>.93?'#ddd9aa':'#e5dfcd');
-    if(i<scars){
-      ring(u+.19/scars,r*.997,'#ddd7c9');
-      ring(u+.70/scars,r,u>.90?'#dfd8ac':'#eee9de');
-    }
+export function buildPalms({ renderer, pigment, quality, boxes }) {
+  const rand = randomSource(733), rich = quality.tier === 'high';
+  const kinds = [
+    palmKind({ seed: 188, height: 6.25, leanX: -.65, leanZ: -2.10, bunches: 4 }),
+    palmKind({ seed: 340, height: 4.85, leanX: .51, leanZ: -1.21, bunches: 4 }),
+    palmKind({ seed: 874, height: 5.75, leanX: .34, leanZ: -1.1, bunches: 3 }),
+  ];
+  const TALL = 0, SHORT = 1, DISTANT = 2, trees = [];
+  function plant(kind, x, z, bearing, scale, leaves) {
+    const { top, height } = kinds[kind], y = landY(x, z) - .05, seed = 5200 + trees.length * 97, phase = rand() * 6.28;
+    const foot = new T.Vector3(x, y, z), head = top.clone().applyAxisAngle(T.Object3D.DEFAULT_UP, bearing).multiplyScalar(scale).add(foot);
+    trees.push({
+      kind, x, y, z, bearing, scale, phase, top: head, reach: leaves.size, crown: crown({ seed, ...leaves }),
+      stem: new T.Line3(foot, head), ball: new T.Sphere(foot.clone().lerp(head, .5), height * scale * .5 + .5), was: { level: 0 },
+    });
   }
-  const bark=new T.BufferGeometry();
-  bark.setAttribute('position',new T.Float32BufferAttribute(trunkPos,3));
-  bark.setAttribute('color',new T.Float32BufferAttribute(trunkColor,3));
-  bark.setAttribute('uv',new T.Float32BufferAttribute(trunkUV,2));
-  bark.setIndex(idx);bark.computeVertexNormals();
-  const trunk=new T.Mesh(bark,paint?.bark ?? new T.MeshStandardMaterial({map:barkMap,vertexColors:true,roughness:.97}));
-  trunk.castShadow=trunk.receiveShadow=true;tree.add(trunk);
-  crown.position.copy(axis(1));tree.add(crown);
-  const leaves=foliage(Boolean(paint)), ribs=foliage(Boolean(paint));
-  const greens=['#526829','#596d27','#6e8232','#3e5d2c','#67813a','#788632','#486830'];
-  const tau=Math.PI*2;
-  for(let f=0;f<23;f+=distant?2:1){
-    const layer=f<9?0:f<18?1:2;
-    const angle=f*2.39996+rand()*.2;
-    const forward=new T.Vector3(Math.cos(angle),0,Math.sin(angle));
-    const side=new T.Vector3(-forward.z,0,forward.x);
-    const length=(layer===2?1.65:2.65)+rand()*1.10;
-    const rise=[1.35,2.8,3.55][layer]+.6*rand();
-    const fall=[2.6,2.85,2.55][layer]+.55*rand();
-    const curl=(rand()-.5)*1.2;
-    const axisAt=u=>forward.clone().multiplyScalar(length*(u+.14*Math.sin(u*Math.PI)))
-      .addScaledVector(side,curl*u*u).setY(rise*u-fall*u*u+layer*.055);
-    const dry=layer===0&&f%5===0;
-    ribs.blade(axisAt,side,.062,new T.Color(dry?'#9d8151':'#9ba14f'),16);
-    const pairs=paint?(distant?10:15+f%4):(distant?23:layer===2?45:56);
-    const phase=rand()*tau;
-    // Group nearby brush tips and leave occasional splits through to the sky.
-    if(paint){
-      // A continuous inner wash makes a readable frond, with torn, asymmetric margins.
-      const notch=(i,sign)=>{
-        const split=(i+(sign>0?3:0))%7;
-        return (split===0?.22:split===1?.48:1)*(.84+.16*Math.sin(i*.72+phase+sign));
-      };
-      const mass=u=>axisAt(u).add(new T.Vector3(0,-.055*Math.sin(Math.PI*u),0));
-      leaves.blade(mass,side,distant?.22:.30,new T.Color(dry?'#a49857':greens[(f*3)%greens.length]),42,notch);
-    }
-    const spread=paint ? .82+.29*Math.sin(phase) : 1;
-    for(let k=1;k<pairs;k++) for(const sign of [-1,1]){
-      const u=(k+.22*rand()+(paint?.45*Math.sin(k*1.35+sign*phase):0))/pairs, joint=axisAt(u);
-      const span=(.09+.69*Math.pow(Math.sin(u*Math.PI),.6))*(.70+.33*rand())*spread*(paint?1.18+.17*Math.cos(k*1.57+phase):1);
-      const direction=side.clone().multiplyScalar(sign).addScaledVector(forward,.21+.80*u+.13*rand()).normalize();
-      const edge=new T.Vector3(-direction.z,0,direction.x);
-      const lift=.13+.22*rand()+.10*Math.sin(k*.27+phase);
-      const sag=(.25+.37*rand()+.29*(1-u))*(paint?1.22:1);
-      const shape=v=>joint.clone().addScaledVector(direction,span*v)
-        .addScaledVector(forward,.10*span*v*v).setY(joint.y+span*(lift*Math.sin(Math.PI*v)-sag*v*v));
-      const shadeIndex=dry?0:Math.floor(rand()*greens.length);
-      const tint=new T.Color(dry?(rand()<.5?'#ad9859':'#928954'):greens[paint?(f*3+Math.floor(k/12))%greens.length:shadeIndex]);
-      const brushWidth=paint ? (distant?3.6:3.15)*(.91+.31*Math.sin(k*1.57+phase)) : (distant?1.65:1);
-      leaves.blade(shape,edge,(.024+.014*rand())*brushWidth,tint,distant?2:4);
-    }
-  }
-  crown.add(ribs.mesh(paint?.foliage),leaves.mesh(paint?.foliage));
-  const fruitGeo=new T.SphereGeometry(.14,9,7),fruitMat=new T.MeshStandardMaterial({color:'#7e793e',roughness:.86});
-  for(let i=0;i<8;i++){
-    const fruit=new T.Mesh(fruitGeo,fruitMat),a=i*2.4;
-    fruit.position.set(.19*Math.cos(a),-.19-rand()*.22,.19*Math.sin(a));fruit.scale.y=1.25;
-    fruit.castShadow=true;crown.add(fruit);
-  }
-  return {tree,crown};
+  plant(TALL, ...PALMS[0], 0, 1, { size: 3.75, count: 28, dead: 2 });
+  plant(SHORT, ...PALMS[1], -.50, 1, { size: 3.45, count: 27, dead: 1 });
+  // The default orbit is 17.3 m wide. No crown may touch that circle, or the
+  // lens would drive through it.
+  for (const [x, z, bearing, scale] of [
+    [-41, 25, .90, .94], [-35, 18.5, -.34, .79], [-27, 14.2, .71, .87], [-23, 12.8, -.37, .96], [25, 1.8, .50, .88],
+    [23, 6.9, .92, .69], [32, 5, 1.06, .69], [35, 3.6, .75, .81], [41, 3.6, -.70, .81], [46, 5.4, 1.22, .71],
+    [-34, 33.4, 3.90, 1.03], [-18, 26, 1.40, .99], [8, 23.6, 2.06, 1.06], [24, 19.9, 4.92, 1.07], [39, 18.9, 1.91, .92],
+  ]) plant(DISTANT, x, z, bearing, scale, { size: 3.35 * scale, count: rich ? 20 : 17, dead: 1 });
+
+  const leaf = frondMaterials(pigment), wood = trunkMaterials(pigment);
+  const grown = trees.reduce((sum, tree) => sum + tree.crown.length, 0);
+  const levels = rich ? LEVELS : LEVELS.slice(1), fronds = levels.map(({ frond }) => frondMesh(frond, leaf, grown));
+  const trunks = kinds.map((kind, k) => {
+    const most = trees.filter(tree => tree.kind === k).length, made = {};
+    return levels.map(({ trunk }) => made[trunk] ??= trunkMesh(kind, trunk, wood, most));
+  });
+  // The two near palms are always in sight, so they keep their half-size leaves
+  // over the whole orbit, however far out: a switch there would show.
+  trees.forEach((tree, i) => { tree.limits = levels.map(({ until, frond }) => i < PALMS.length && frond === 'half' ? 38 : until); });
+  const grove = new Grove(renderer, trees, fronds, trunks);
+
+  // Each shadow box gets casters of its own, and only trees that reach into it.
+  boxes.forEach((tile, i) => {
+    const caught = trees.filter(tree => tile.reaches(tree.top, tree.reach + .6) || tile.reaches(tree.ball.center, tree.ball.radius));
+    grove.add(frondShade(i ? 'farShade' : 'shade', caught, leaf, tile));
+    kinds.forEach((kind, k) => {
+      const some = caught.filter(tree => tree.kind === k);
+      if (some.length) grove.add(trunkShade(kind, some, wood, tile));
+    });
+  });
+  return { object: grove };
 }

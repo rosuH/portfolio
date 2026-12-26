@@ -44,7 +44,7 @@ export default function CoastScene() {
         ref={canvasRef}
         className="rosu-coast"
         tabIndex={0}
-        aria-label="三维海岸。拖动或按方向键环绕，双击回到默认机位。"
+        aria-label="3D coast. Drag or use the arrow keys to look around, double-click to reset the view."
       />
       <div className="rosu-coast-veil" aria-hidden />
     </>
@@ -58,7 +58,9 @@ export function CoastTools() {
     document.querySelector(".rosu-site")?.classList.toggle("scene-only", sceneOnly);
     document.body.style.overflow = sceneOnly ? "hidden" : "";
     coast?.setSceneOnly(sceneOnly);
-    if (sceneOnly) window.scrollTo(0, 0);
+    return () => {
+      document.body.style.overflow = "";
+    };
   }, [sceneOnly]);
 
   return (

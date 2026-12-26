@@ -587,20 +587,39 @@ html.dark .rosu-site {
   width: 100%;
   height: 100%;
 }
-.rosu-site .rosu-coast { z-index: 0; display: block; background: #c8d9de; cursor: grab !important; outline: none; }
+/* Out of sight until there is a picture; without WebGL it stays that way. */
+.rosu-site .rosu-coast { z-index: 0; display: block; visibility: hidden; cursor: grab !important; outline: none; }
+.rosu-site[data-coast="ready"] .rosu-coast { visibility: visible; }
+@keyframes rosu-coast-in { from { opacity: 0; } }
 .rosu-site .rosu-coast:active { cursor: grabbing !important; } /* OrbitControls sets an inline cursor */
-.rosu-site .rosu-coast-veil {
-  z-index: 1;
-  pointer-events: none;
+/* A veil of light or dusk under the copy. Gradients cannot fade into each
+   other, so both are there and trade places with the theme. */
+.rosu-site .rosu-coast-veil { z-index: 1; pointer-events: none; }
+.rosu-site .rosu-coast-veil::before,
+.rosu-site .rosu-coast-veil::after { content: ""; position: absolute; inset: 0; z-index: -1; }
+/* The veil draws the canvas's focus ring, or the dusk filter would dim it.
+   scene.js sets the class when someone tabs there, not after a drag. */
+.rosu-site .rosu-coast.tabbed:focus + .rosu-coast-veil { outline: 3px solid var(--rosu-ink); outline-offset: -6px; }
+.rosu-site .rosu-coast-veil::before {
   background: linear-gradient(90deg, #fff4d766 0%, #fff4df7a 25%, #fff6dd46 45%, transparent 72%);
 }
-html.dark .rosu-site .rosu-coast { filter: brightness(.56) saturate(.76); }
-html.dark .rosu-site .rosu-coast-veil {
+.rosu-site .rosu-coast-veil::after {
   background: linear-gradient(90deg, #172326bc 0%, #172326c9 27%, #1723268a 48%, transparent 80%);
+  opacity: 0;
 }
-@media (max-width: 650px) {
-  .rosu-site .rosu-coast-veil { background: linear-gradient(90deg, #fff3dcab, #fff5de91 62%, #fff5de22); }
-  html.dark .rosu-site .rosu-coast-veil { background: linear-gradient(90deg, #172326cb, #172326ac 62%, #17232660); }
+html.dark .rosu-site .rosu-coast { filter: brightness(.56) saturate(.76); }
+html.dark .rosu-site .rosu-coast-veil::before { opacity: 0; }
+html.dark .rosu-site .rosu-coast-veil::after { opacity: 1; }
+/* Up to tablet width the copy reaches across the palms. */
+@media (max-width: 900px) {
+  .rosu-site .rosu-coast-veil::before { background: linear-gradient(90deg, #fff3dcab, #fff5de91 62%, #fff5de22); }
+  .rosu-site .rosu-coast-veil::after { background: linear-gradient(90deg, #172326cb, #172326ac 62%, #17232660); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rosu-site[data-coast="ready"] .rosu-coast { animation: rosu-coast-in .7s ease-out; }
+  html.theme-animating .rosu-site .rosu-coast { transition: filter .4s ease; }
+  html.theme-animating .rosu-site .rosu-coast-veil::before,
+  html.theme-animating .rosu-site .rosu-coast-veil::after { transition: opacity .4s ease; }
 }
 /* The coast replaces the dot grid; keep its canvas for rosu-fx but hide it. */
 .rosu-site [data-dots] { display: none; }
@@ -611,19 +630,22 @@ html.dark .rosu-site .rosu-coast-veil {
   --rosu-ink-soft: #263137;
   --rosu-ink-year: #374443;
   --rosu-ink-desc: #33403d;
-  --rosu-ink-faint: #394341;
+  --rosu-ink-faint: #263137;
 }
 html.dark .rosu-site {
   --rosu-ink-desc: #d7ded8;
   --rosu-ink-year: #d7ded8;
   --rosu-ink-muted: #dce2de;
   --rosu-ink-soft: #f0f2eb;
+  --rosu-ink-faint: #d7ded8;
 }
 
 /* Drag the scene through the copy; links, rows and controls stay live. */
 .rosu-site main { pointer-events: none; }
 .rosu-site main :is(a, .row, button) { pointer-events: auto; }
-.rosu-site.scene-only :is(main, .rosu-coast-veil) { visibility: hidden; }
+.rosu-site.scene-only main,
+.rosu-site.scene-only .rosu-coast-veil::before,
+.rosu-site.scene-only .rosu-coast-veil::after { visibility: hidden; }
 
 /* Camera, music and theme controls share the top-right row and pixel style. */
 .rosu-site .rosu-theme-toggle { display: flex; gap: 6px; }
@@ -640,6 +662,8 @@ html.dark .rosu-site {
   cursor: pointer;
   transition: transform 0.2s cubic-bezier(0.34, 0, 0.18, 1);
 }
+.dark .rosu-site :is(.rosu-icon-btn, .rosu-theme-toggle .rosu-theme-toggle__btn) { background: #1c2a2cb8; }
+.rosu-site .rosu-theme-toggle .rosu-theme-toggle__btn:focus-visible { outline: auto 1px -webkit-focus-ring-color; }
 .rosu-site .rosu-icon-btn:hover { color: var(--rosu-ink); transform: translateY(-1px); }
 .rosu-site .rosu-icon-btn:active { transform: translateY(0); }
 .rosu-site .rosu-icon-btn svg { width: 16px; height: 16px; image-rendering: pixelated; }
